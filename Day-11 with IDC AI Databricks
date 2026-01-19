@@ -1,0 +1,37 @@
+# Day-11 with IDC Databricks AI Challenge
+
+
+## Descriptive Stats
+from pyspark.sql import SparkSession
+spark = SparkSession.getActiveSession()
+
+### Loading the Events table
+events = spark.table('workspace.default.events_table')
+
+### Showing Statistics for the Price Column
+events.describe(['price']).show()
+
+## Hypothesis: Weekday vs Weekend Conversion
+import pyspark.sql.functions as F
+weekday = events.withColumn("is_weekend",
+    F.dayofweek("event_time").isin([1,7]))
+weekday.groupBy("is_weekend", "event_type").count().show()
+
+
+##Correlation
+events.head()
+
+events.stat.corr("price", "category_id")
+
+
+## Feature Engineering
+from pyspark.sql.window import Window
+import pyspark.sql.functions as F
+features = events.withColumn("hour", F.hour("event_time")) \
+    .withColumn("day_of_week", F.dayofweek("event_time")) \
+    .withColumn("price_log", F.log(F.col("price")+1)) \
+    .withColumn("time_since_first_view",
+       F.unix_timestamp("event_time") -
+       F.unix_timestamp(F.first("event_time").over(Window.partitionBy("user_id").orderBy("event_time"))))
+
+display(features)
